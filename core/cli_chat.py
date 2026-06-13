@@ -65,9 +65,29 @@ class CliChat(Chat):
         words = query.split()
         command = words[0].replace("/", "")
 
-        messages = await self.doc_client.get_prompt(
-            command, {"doc_id": words[1]}
-        )
+        if len(words) < 2:
+            self.messages.append(
+                {
+                    "role": "user",
+                    "content": f"Usage: /{command} <document-id>",
+                }
+            )
+            return True
+
+        args = {"doc_id": words[1]}
+        if command == "compare":
+            if len(words) < 3:
+                self.messages.append(
+                    {
+                        "role": "user",
+                        "content": "Usage: /compare <document-id> <other-document-id>",
+                    }
+                )
+                return True
+            args["other_doc_id"] = words[2]
+
+        messages = await self.doc_client.get_prompt(command, args)
+        self._last_query_had_docs = True
 
         self.messages += convert_prompt_messages_to_message_params(messages)
         return True

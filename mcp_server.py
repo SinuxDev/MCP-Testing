@@ -74,5 +74,65 @@ def rewrite(doc_id: str) -> list[dict]:
     ]
 
 
+@mcp.prompt(name="format", description="Format a document with headings and structure")
+def format_doc(doc_id: str) -> list[dict]:
+    content = docs.get(doc_id, "")
+    return [
+        {
+            "role": "user",
+            "content": (
+                f"Format the following document ({doc_id}) with clear headings, "
+                f"sections, and bullet points where appropriate. Keep all important "
+                f"information:\n\n{content}"
+            ),
+        }
+    ]
+
+
+@mcp.prompt(name="explain", description="Explain a document in simple terms")
+def explain(doc_id: str) -> list[dict]:
+    content = docs.get(doc_id, "")
+    return [
+        {
+            "role": "user",
+            "content": (
+                f"Explain the following document ({doc_id}) in simple, easy-to-understand "
+                f"language for someone unfamiliar with the topic:\n\n{content}"
+            ),
+        }
+    ]
+
+
+@mcp.prompt(name="bullets", description="Convert a document into bullet points")
+def bullets(doc_id: str) -> list[dict]:
+    content = docs.get(doc_id, "")
+    return [
+        {
+            "role": "user",
+            "content": (
+                f"Convert the following document ({doc_id}) into a concise bullet-point "
+                f"list of the key facts:\n\n{content}"
+            ),
+        }
+    ]
+
+
+@mcp.prompt(name="compare", description="Compare two documents")
+def compare(doc_id: str, other_doc_id: str) -> list[dict]:
+    first = docs.get(doc_id, "")
+    second = docs.get(other_doc_id, "")
+    return [
+        {
+            "role": "user",
+            "content": (
+                f"Compare these two documents and highlight similarities, differences, "
+                f"and any contradictions.\n\n"
+                f"Document 1 ({doc_id}):\n{first}\n\n"
+                f"Document 2 ({other_doc_id}):\n{second}"
+            ),
+        }
+    ]
+
+
 if __name__ == "__main__":
     mcp.run(transport="stdio")
