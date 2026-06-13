@@ -12,6 +12,9 @@ class Chat:
     async def _process_query(self, query: str):
         self.messages.append({"role": "user", "content": query})
 
+    async def get_tools(self):
+        return await ToolManager.get_all_tools(self.clients)
+
     async def run(
         self,
         query: str,
@@ -23,7 +26,7 @@ class Chat:
         while True:
             response = self.llm_service.chat(
                 messages=self.messages,
-                tools=await ToolManager.get_all_tools(self.clients),
+                tools=await self.get_tools(),
             )
 
             self.llm_service.add_assistant_message(self.messages, response)

@@ -225,6 +225,12 @@ class CliApp:
         if "api key" in lowered or "authentication" in lowered:
             return f"API authentication failed. Check your .env keys. ({message})"
 
+        if "tool_use_failed" in lowered:
+            return (
+                "The model failed to call a tool correctly. Try mentioning the document "
+                "with @filename (e.g. @report.pdf) or ask again."
+            )
+
         if "limit: 0" in lowered or "free_tier_requests, limit: 0" in lowered:
             return (
                 "Gemini free tier is not available in your region (quota limit is 0). "

@@ -3,6 +3,7 @@ from mcp.types import Prompt, PromptMessage
 
 from core.llm_types import MessageParam
 from core.chat import Chat
+from core.tools import ToolManager
 from mcp_client import MCPClient
 
 
@@ -16,6 +17,12 @@ class CliChat(Chat):
         super().__init__(clients=clients, llm_service=llm_service)
 
         self.doc_client: MCPClient = doc_client
+        self._last_query_had_docs = False
+
+    async def get_tools(self):
+        if self._last_query_had_docs:
+            return None
+        return await ToolManager.get_all_tools(self.clients)
 
     async def list_prompts(self) -> list[Prompt]:
         return await self.doc_client.list_prompts()
@@ -32,9 +39,13 @@ class CliChat(Chat):
         return await self.doc_client.get_prompt(command, {"doc_id": doc_id})
 
     async def _extract_resources(self, query: str) -> str:
+        doc_ids = await self.list_docs_ids()
         mentions = [word[1:] for word in query.split() if word.startswith("@")]
 
-        doc_ids = await self.list_docs_ids()
+        for doc_id in doc_ids:
+            if doc_id in query and doc_id not in mentions:
+                mentions.append(doc_id)
+
         mentioned_docs: list[Tuple[str, str]] = []
 
         for doc_id in doc_ids:
@@ -66,6 +77,7 @@ class CliChat(Chat):
             return
 
         added_resources = await self._extract_resources(query)
+        self._last_query_had_docs = bool(added_resources.strip())
 
         prompt = f"""
         The user has a question:

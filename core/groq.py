@@ -1,7 +1,8 @@
 import json
+import re
 import uuid
 
-from openai import OpenAI
+from openai import BadRequestError, OpenAI
 
 from core.llm_types import LLMMessage, MessageParam, TextBlock, ToolUseBlock
 
@@ -151,6 +152,35 @@ class Groq:
         )
         return LLMMessage(content=blocks, stop_reason=stop_reason)
 
+    def _recover_failed_tool_call(self, error: BadRequestError) -> LLMMessage | None:
+        body = getattr(error, "body", None)
+        if not isinstance(body, dict):
+            return None
+
+        err = body.get("error", {})
+        if err.get("code") != "tool_use_failed":
+            return None
+
+        failed = err.get("failed_generation", "")
+        match = re.search(
+            r"<function=(\w+)\s*(\{.*?\})\s*</function>",
+            failed,
+            re.DOTALL,
+        )
+        if not match:
+            return None
+
+        return LLMMessage(
+            content=[
+                ToolUseBlock(
+                    id=f"call_{uuid.uuid4().hex[:12]}",
+                    name=match.group(1),
+                    input=json.loads(match.group(2)),
+                )
+            ],
+            stop_reason="tool_use",
+        )
+
     def chat(
         self,
         messages,
@@ -182,5 +212,11 @@ class Groq:
             params["tools"] = groq_tools
             params["tool_choice"] = "auto"
 
-        response = self.client.chat.completions.create(**params)
-        return self._to_llm_message(response)
+        try:
+            response = self.client.chat.completions.create(**params)
+            return self._to_llm_message(response)
+        except BadRequestError as error:
+            recovered = self._recover_failed_tool_call(error)
+            if recovered:
+                return recovered
+            raise
